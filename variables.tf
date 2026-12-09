@@ -69,6 +69,11 @@ Required:
             - configuration_mode (required)
         - streaming_data_client_enabled (optional)
         - wdac_enabled (optional)
+Optional:
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
 EOT
 
   type = map(object({
@@ -152,6 +157,11 @@ EOT
       streaming_data_client_enabled = optional(bool)
       wdac_enabled                  = optional(bool)
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+    }))
   }))
   validation {
     condition = alltrue([
@@ -201,5 +211,214 @@ EOT
     ])
     error_message = "Each physical_node list must contain at least 1 items"
   }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", v.version))
+      )
+    ])
+    error_message = "the version must be a set of numbers separated by dots: `10.0.0.1`"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (length(item.active_directory_organizational_unit_path) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (can(regex("^[a-zA-Z0-9-]{3,15}$", item.cluster.name)))])
+      )
+    ])
+    error_message = "the cluster name must be 3-15 characters long and contain only letters, numbers and hyphens"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (can(regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,}$", item.cluster.azure_service_endpoint)))])
+      )
+    ])
+    error_message = "`azure_service_endpoint` must be a valid domain name, for example, \"core.windows.net\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (can(regex("\\A([a-z0-9]{3,24})\\z", item.cluster.cloud_account_name)))])
+      )
+    ])
+    error_message = "can only consist of lowercase letters and numbers, and must be between 3 and 24 characters long"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (contains(["Cloud", "FileShare"], item.cluster.witness_type))])
+      )
+    ])
+    error_message = "must be one of: Cloud, FileShare"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (length(item.cluster.witness_path) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (can(regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,}$", item.domain_fqdn)))])
+      )
+    ])
+    error_message = "`domain_fqdn` must be a valid domain name, for example, \"jumpstart.local\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (length(item.name) > 0)]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (alltrue([for x in item.adapter : length(x) > 0]))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (alltrue([for x in item.traffic_type : contains(["Compute", "Storage", "Management"], x)]))]))])
+      )
+    ])
+    error_message = "must be one of: Compute, Storage, Management"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.adapter_property_override == null || (item.adapter_property_override.jumbo_packet == null || (length(item.adapter_property_override.jumbo_packet) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.adapter_property_override == null || (item.adapter_property_override.network_direct == null || (length(item.adapter_property_override.network_direct) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.adapter_property_override == null || (item.adapter_property_override.network_direct_technology == null || (length(item.adapter_property_override.network_direct_technology) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.qos_policy_override == null || (item.qos_policy_override.bandwidth_percentage_smb == null || (length(item.qos_policy_override.bandwidth_percentage_smb) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.qos_policy_override == null || (item.qos_policy_override.priority_value8021_action_cluster == null || (length(item.qos_policy_override.priority_value8021_action_cluster) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.qos_policy_override == null || (item.qos_policy_override.priority_value8021_action_smb == null || (length(item.qos_policy_override.priority_value8021_action_smb) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.virtual_switch_configuration_override == null || (item.virtual_switch_configuration_override.enable_iov == null || (length(item.virtual_switch_configuration_override.enable_iov) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (item.virtual_switch_configuration_override == null || (item.virtual_switch_configuration_override.load_balancing_algorithm == null || (length(item.virtual_switch_configuration_override.load_balancing_algorithm) > 0)))]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.storage_network : (length(item.name) > 0)]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.storage_network : (length(item.network_adapter_name) > 0)]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.storage_network : (length(item.vlan_id) > 0)]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (can(regex("^[a-zA-Z0-9-]{1,8}$", item.name_prefix)))])
+      )
+    ])
+    error_message = "the naming prefix must be 1-8 characters long and contain only letters, numbers and hyphens"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (length(item.optional_service.custom_location) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (alltrue([for item in item.physical_node : (length(item.name) > 0)]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for item in v.scale_unit : (contains(["Express", "InfraOnly", "KeepStorage"], item.storage.configuration_mode))])
+      )
+    ])
+    error_message = "must be one of: Express, InfraOnly, KeepStorage"
+  }
+  # Note: 11 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
