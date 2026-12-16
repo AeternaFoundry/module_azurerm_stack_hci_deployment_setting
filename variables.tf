@@ -214,6 +214,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.stack_hci_deployment_settings : (
+        alltrue([for x in v.arc_resource_ids : can(regex("^(/[^/]+/[^/]+)+$", x))])
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.stack_hci_deployment_settings : (
         can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$", v.version))
       )
     ])
@@ -257,7 +265,7 @@ EOT
         alltrue([for item in v.scale_unit : (contains(["Cloud", "FileShare"], item.cluster.witness_type))])
       )
     ])
-    error_message = "must be one of: Cloud, FileShare"
+    error_message = "must be one of: \"Cloud\", \"FileShare\""
   }
   validation {
     condition = alltrue([
@@ -297,7 +305,7 @@ EOT
         alltrue([for item in v.scale_unit : (alltrue([for item in item.host_network.intent : (alltrue([for x in item.traffic_type : contains(["Compute", "Storage", "Management"], x)]))]))])
       )
     ])
-    error_message = "must be one of: Compute, Storage, Management"
+    error_message = "must be one of: \"Compute\", \"Storage\", \"Management\""
   }
   validation {
     condition = alltrue([
@@ -417,8 +425,8 @@ EOT
         alltrue([for item in v.scale_unit : (contains(["Express", "InfraOnly", "KeepStorage"], item.storage.configuration_mode))])
       )
     ])
-    error_message = "must be one of: Express, InfraOnly, KeepStorage"
+    error_message = "must be one of: \"Express\", \"InfraOnly\", \"KeepStorage\""
   }
-  # Note: 11 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 9 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
